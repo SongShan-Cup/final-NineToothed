@@ -19,16 +19,16 @@ def arrangement(residual, gate, branch, out):
 
 
 def application(residual, gate, branch, out):
-    # Match the BF16 store between the original multiply and add.
+    # 九齿按赋值识别输出张量；先舍入乘积，再累加，与原 BF16 两算子一致。
     product = ntl.cast(ntl.cast(gate, ntl.float32) * ntl.cast(branch, ntl.float32), ntl.bfloat16)
-    out = ntl.cast(residual, ntl.float32) + ntl.cast(product, ntl.float32)
+    out = ntl.cast(residual, ntl.float32) + ntl.cast(product, ntl.float32)  # noqa: F841
 
 
 def adaln(normalized, scale, shift, out):
     # The original three BF16 operators each round their output.
     factor = ntl.cast(1.0 + ntl.cast(scale, ntl.float32), ntl.bfloat16)
     scaled = ntl.cast(ntl.cast(normalized, ntl.float32) * ntl.cast(factor, ntl.float32), ntl.bfloat16)
-    out = ntl.cast(scaled, ntl.float32) + ntl.cast(shift, ntl.float32)
+    out = ntl.cast(scaled, ntl.float32) + ntl.cast(shift, ntl.float32)  # noqa: F841
 
 
 def main():

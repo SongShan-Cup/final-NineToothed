@@ -49,7 +49,9 @@ def check(kernel, rows, width, scale_pitch, shift_pitch, capture=None):
             fused.data_ptr(), rows, width, scale_pitch, shift_pitch)
 
     def merged():
-        assert kernel(*args) == 0
+        status = kernel(*args)
+        if status != 0:
+            raise RuntimeError(f"AdaLN launch failed: {status}")
 
     times = {"original": [], "fused": []}
     calls = [("original", original), ("fused", merged)]

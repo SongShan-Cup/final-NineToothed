@@ -40,7 +40,9 @@ def check(rows, width, stride, offset, capture=None):
         ic.mul(g,b,out=m)
         ic.add(r,m,out=y)
     def merged():
-        assert fn(*params) == 0
+        status = fn(*params)
+        if status != 0:
+            raise RuntimeError(f"Gated residual launch failed: {status}")
     times = {"split":[],"fused":[]}
     torch.cuda.synchronize()
     for i in range(13):

@@ -1,7 +1,6 @@
 # H3 NineToothed / Hygon 验收检查点
 
-本目录对应 `codex/h3-ninetoothed-attention-20261103` 分支，基线提交 `afe1e88`。
-本轮只接入并验收 MHA，不代表整个比赛适配已经完成。
+决赛提交分支为 `final-2026`。本目录包含海光 MHA、门控残差、AdaLN、Qwen P×V 的九齿构建与验收。初赛 MHA 检查点基于 `afe1e88`。
 
 ## 接入路径
 
@@ -39,7 +38,7 @@ source remote-install/h3-ninetoothed/activate.sh
 项目默认激活脚本仍指向原基线；运行新路径必须 source 本目录 activate.sh。
 构建脚本保留项目既有厂商库依赖，其他算子仍可使用原有基础实现；这不是“全模型去厂商依赖”的声明。
 
-## 本轮验收
+## 初赛检查点验收
 
 ```bash
 source remote-install/h3-ninetoothed/activate.sh
@@ -55,6 +54,29 @@ bash remote-install/h3-ninetoothed/run-fl2va.sh
 - `audit/20261103-ninetoothed` 保存日志、JSON、基线信息、验收报告。`outputs/20261103-ninetoothed` 保存视频。
 - 脚本的默认输出路径对应本轮；重复验收前应另设输出或归档，避免覆盖本轮证据。
 
-本轮结束后停在验收检查点。此前图像条件编码误差、其他新增算子合规映射、正式评测输入及阈值、性能优化仍需后续处理。
+## 决赛组合构建
+
+在八卡环境使用 `build.sh` 重建九齿版 InfiniCore，并加载本目录的 `activate.sh`。以下命令在项目根目录执行。安装目录必须是新路径：
+
+```bash
+q="$PWD/build-final/qwen"
+mkdir -p "$(dirname "$q")"
+bash remote-install/h3-ninetoothed/build-gated.sh "$q" "$INFINI_ROOT/include" --with-adaln --with-qwen-pv
+export INFINI_ROOT="$q" H3_EXTENSION_DIR="$q/lib"
+export LD_LIBRARY_PATH="$q/lib:${LD_LIBRARY_PATH:-}"
+export PYTHONPATH="$q/lib:$PWD/InfiniLM/python:$PWD/InfiniCore/python:${PYTHONPATH:-}"
+export H3_NT_SEGMENTED_MODULATION=1 H3_PV_USE_NT=1 H3_VAE_DETERMINISTIC_ENCODE=1
+```
+
+可用 `check_attention.py` 直接运行合成输入上的八卡 MHA 回归。用已有首步捕获对主干计时时，指定输入、厂商基线输出和独立结果目录：
+
+```bash
+python remote-install/h3-ninetoothed/replay-first-step.py \
+  --input "$INPUT_PT" --reference "$REFERENCE_PT" --output-dir "$RUN_DIR" --warmup 1 --repeat 5
+```
+
+输入文件及厂商输出可由原生环境的 `remote-install/h3-fix/capture-first-step.py` 生成。设置 `H3_CAPTURE_DIR` 可将捕获写入独立目录。回放结果包含双流输出张量、输入 SHA-256、各次耗时、中位数及数值误差。
+
+该组合只构建一次 InfiniLM 扩展。`build-qwen-pv.sh` 仍可在已有 AdaLN 与门控库上单独构建 P×V。MHA 的首地址、布局和类型判断决定派发路径。Qwen P×V 的固定归约只覆盖匹配的 BF16 预填充形状；完整条件器仍有已观察到的运行间差异。
 
 若要重新构建旧厂商 MHA，必须先在 InfiniCore 中配置 `xmake f --hygon-ninetoothed-mha=n`，再使用旧构建脚本。仅切换运行环境不需要重新构建。
